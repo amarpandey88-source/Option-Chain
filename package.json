@@ -1,6 +1,6 @@
 {
   "name": "option-chain-pulse",
-  "version": "1.0.27",
+  "version": "1.0.28",
   "description": "Real-time Indian index option chain analyzer with PCR, India VIX, smart-money flow, GEX, and multi-timeframe (3m/5m AI Trade Agent + 5m/15m/30m legacy signals) trade guidance — for personal desktop trading use.",
   "author": "Amar",
   "private": true,
