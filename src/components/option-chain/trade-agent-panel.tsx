@@ -202,7 +202,7 @@ export function TradeAgentPanel() {
       const message = result.symbol + " " + result.action + " " + plan.strike + " " + plan.optionType;
       const detail = "Entry ₹" + plan.entryPremium + " · SL ₹" + plan.stopLoss + " · T1 ₹" + plan.target1 + " · Confidence " + result.confidence + "%";
       toast.success("AI Trade Agent: " + message, { description: detail, duration: 9000 });
-      if (alertConfig.soundEnabled) playAlert();
+      if (alertConfig.soundEnabled) playAlert(result.action === "BUY CE" ? "bull" : "bear");
       if (typeof window !== "undefined" && "speechSynthesis" in window) {
         const spoken = new SpeechSynthesisUtterance(message + ". Entry " + plan.entryPremium + ". Stop loss " + plan.stopLoss + ". Target one " + plan.target1);
         spoken.lang = "en-IN";
