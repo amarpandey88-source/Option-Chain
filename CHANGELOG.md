@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [1.0.28] - 2026-12-24
 
 ### Added
 - Added an AI Trade Agent tab scanning SENSEX, NIFTY and BANKNIFTY with real FYERS 3-minute and 5-minute candles.
