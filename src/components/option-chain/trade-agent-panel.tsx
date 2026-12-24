@@ -18,8 +18,6 @@ import {
   Clock3,
   RefreshCw,
   ShieldCheck,
-  TrendingDown,
-  TrendingUp,
   Volume2,
 } from "lucide-react";
 
@@ -88,7 +86,6 @@ function IndexCard({
 }) {
   const bull = result.action === "BUY CE";
   const bear = result.action === "BUY PE";
-  const actionable = bull || bear;
   const actionClass = bull
     ? "border-emerald-700/50 bg-emerald-500/10 text-emerald-300"
     : bear
@@ -192,7 +189,7 @@ export function TradeAgentPanel() {
     if (!data?.results || !alertConfig.enabled) return;
     for (const result of data.results) {
       const plan = result.tradePlan;
-      const key = result.action + ":" + (plan?.strike ?? "") + ":" + result.confidence;
+      const key = result.action + ":" + (plan?.strike ?? "");
       const previous = previousSignalRef.current[result.symbol];
       previousSignalRef.current[result.symbol] = key;
       if (!previous || previous === key || !plan || result.status !== "READY") continue;
@@ -206,6 +203,12 @@ export function TradeAgentPanel() {
       const detail = "Entry ₹" + plan.entryPremium + " · SL ₹" + plan.stopLoss + " · T1 ₹" + plan.target1 + " · Confidence " + result.confidence + "%";
       toast.success("AI Trade Agent: " + message, { description: detail, duration: 9000 });
       if (alertConfig.soundEnabled) playAlert();
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        const spoken = new SpeechSynthesisUtterance(message + ". Entry " + plan.entryPremium + ". Stop loss " + plan.stopLoss + ". Target one " + plan.target1);
+        spoken.lang = "en-IN";
+        window.speechSynthesis.cancel();
+        window.speechSynthesis.speak(spoken);
+      }
       if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
         new Notification("Option Chain Pulse · " + message, { body: detail });
       }
