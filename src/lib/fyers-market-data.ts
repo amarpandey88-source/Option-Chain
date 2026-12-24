@@ -28,17 +28,18 @@ import type { Candle } from "./yahoo-adapter";
 //                    range_from=<epoch>&range_to=<epoch>&cont_flag=1
 // ============================================================================
 
-const FYERS_SYMBOL: Record<"NIFTY" | "BANKNIFTY", string> = {
+const FYERS_SYMBOL: Record<"NIFTY" | "BANKNIFTY" | "SENSEX", string> = {
   NIFTY: "NSE:NIFTY50-INDEX",
   BANKNIFTY: "NSE:NIFTYBANK-INDEX",
+  SENSEX: "BSE:SENSEX-INDEX",
 };
 
 interface FyersQuoteResult { ltp: number; prevClose: number }
 
-const QUOTES_CACHE_MS = 60_000;
-const CANDLES_CACHE_MS = 5 * 60_000;
-let quotesCache: { key: string; expiresAt: number; value: Record<string, FyersQuoteResult> } | null = null;
-let quotesInFlight: Promise<Record<string, FyersQuoteResult>> | null = null;
+const QUOTES_CACHE_MS = 20_000;
+const CANDLES_CACHE_MS = 30_000;
+const quotesCache = new Map<string, { expiresAt: number; value: Record<string, FyersQuoteResult> }>();
+const quotesInFlight = new Map<string, Promise<Record<string, FyersQuoteResult>>>();
 const candlesCache = new Map<string, { expiresAt: number; value: Candle[] }>();
 const candlesInFlight = new Map<string, Promise<Candle[]>>();
 
@@ -51,16 +52,19 @@ export async function fetchFyersQuotes(
   accessToken: string
 ): Promise<Record<string, FyersQuoteResult>> {
   const key = `${appId}:${symbols.slice().sort().join(",")}`;
-  if (quotesCache?.key === key && quotesCache.expiresAt > Date.now()) return quotesCache.value;
-  if (quotesInFlight) return quotesInFlight;
+  const cached = quotesCache.get(key);
+  if (cached && cached.expiresAt > Date.now()) return cached.value;
+  const pending = quotesInFlight.get(key);
+  if (pending) return pending;
 
-  quotesInFlight = fetchFyersQuotesUncached(symbols, appId, accessToken)
+  const request = fetchFyersQuotesUncached(symbols, appId, accessToken)
     .then(value => {
-      quotesCache = { key, expiresAt: Date.now() + QUOTES_CACHE_MS, value };
+      quotesCache.set(key, { expiresAt: Date.now() + QUOTES_CACHE_MS, value });
       return value;
     })
-    .finally(() => { quotesInFlight = null; });
-  return quotesInFlight;
+    .finally(() => { quotesInFlight.delete(key); });
+  quotesInFlight.set(key, request);
+  return request;
 }
 
 async function fetchFyersQuotesUncached(
@@ -99,15 +103,16 @@ async function fetchFyersQuotesUncached(
 export async function fetchFyersCandles(
   fySymbol: string,
   appId: string,
-  accessToken: string
+  accessToken: string,
+  resolution: "3" | "5" = "5"
 ): Promise<Candle[]> {
-  const key = `${appId}:${fySymbol}`;
+  const key = `${appId}:${fySymbol}:${resolution}`;
   const cached = candlesCache.get(key);
   if (cached && cached.expiresAt > Date.now()) return cached.value;
   const pending = candlesInFlight.get(key);
   if (pending) return pending;
 
-  const request = fetchFyersCandlesUncached(fySymbol, appId, accessToken)
+  const request = fetchFyersCandlesUncached(fySymbol, appId, accessToken, resolution)
     .then(value => {
       candlesCache.set(key, { expiresAt: Date.now() + CANDLES_CACHE_MS, value });
       return value;
@@ -120,16 +125,21 @@ export async function fetchFyersCandles(
 async function fetchFyersCandlesUncached(
   fySymbol: string,
   appId: string,
-  accessToken: string
+  accessToken: string,
+  resolution: "3" | "5"
 ): Promise<Candle[]> {
   const now = Math.floor(Date.now() / 1000);
-  const fiveDaysAgo = now - 5 * 24 * 60 * 60; // covers weekends/holidays comfortably for ~2 trading days of 5-min bars
+  const barSeconds = Number(resolution) * 60;
+  // Request only through the most recently completed candle. This avoids
+  // mixing a partial live candle into RSI/EMA/VWAP or a trade decision.
+  const rangeTo = Math.floor(now / barSeconds) * barSeconds - 1;
+  const fiveDaysAgo = rangeTo - 5 * 24 * 60 * 60;
   const params = new URLSearchParams({
     symbol: fySymbol,
-    resolution: "5",
+    resolution,
     date_format: "0", // epoch seconds in, epoch seconds out
     range_from: String(fiveDaysAgo),
-    range_to: String(now),
+    range_to: String(rangeTo),
     cont_flag: "1",
   });
   const url = `https://api-t1.fyers.in/data/history?${params.toString()}`;
@@ -152,7 +162,7 @@ async function fetchFyersCandlesUncached(
 }
 
 // Convenience wrapper: real spot + prevClose + candles (closes[] included
-// for direct use by computeTFS) for NIFTY/BANKNIFTY/SENSEX, plus Bank
+// for direct use by computeTFS) for all three supported indices, plus Bank
 // Nifty's own quote as a cross-market confirmation proxy. Returns null on
 // any failure so callers can fall back to Yahoo cleanly rather than
 // half-filling a snapshot with missing real data.
@@ -165,14 +175,10 @@ export async function fetchFyersMarketData(
   appId: string,
   accessToken: string
 ): Promise<FyersMarketData | null> {
-  // SENSEX isn't in FYERS_SYMBOL (BSE index quoting conventions on Fyers
-  // aren't independently confirmed the same way NIFTY/BANKNIFTY are) — the
-  // caller falls back to Yahoo for Sensex, same as before this change.
-  const fySymbol = symbol === "SENSEX" ? undefined : FYERS_SYMBOL[symbol];
-  if (!fySymbol) return null;
+  const fySymbol = FYERS_SYMBOL[symbol];
   try {
     const [quotes, candles] = await Promise.all([
-      fetchFyersQuotes([FYERS_SYMBOL.NIFTY, FYERS_SYMBOL.BANKNIFTY], appId, accessToken),
+      fetchFyersQuotes(Object.values(FYERS_SYMBOL), appId, accessToken),
       fetchFyersCandles(fySymbol, appId, accessToken),
     ]);
     const own = quotes[fySymbol];
@@ -192,4 +198,45 @@ export async function fetchFyersMarketData(
     console.error("[fyers-market-data] real market data fetch failed, will fall back to Yahoo:", err);
     return null;
   }
+}
+
+
+// Dedicated real-FYERS inputs for the AI Trade Agent. It deliberately does
+// not fall back to Yahoo or synthetic candles: absent/stale broker data must
+// produce WAIT, never a fabricated trade setup.
+export interface FyersAgentMarketData {
+  symbol: "NIFTY" | "BANKNIFTY" | "SENSEX";
+  spot: number;
+  prevClose: number;
+  candles3m: Candle[];
+  candles5m: Candle[];
+  updatedAt: string;
+}
+
+export async function fetchFyersAgentMarketData(
+  symbol: "NIFTY" | "BANKNIFTY" | "SENSEX",
+  appId: string,
+  accessToken: string
+): Promise<FyersAgentMarketData> {
+  const fySymbol = FYERS_SYMBOL[symbol];
+  const [quotes, candles3m, candles5m] = await Promise.all([
+    fetchFyersQuotes([fySymbol], appId, accessToken),
+    fetchFyersCandles(fySymbol, appId, accessToken, "3"),
+    fetchFyersCandles(fySymbol, appId, accessToken, "5"),
+  ]);
+  const quote = quotes[fySymbol];
+  if (!quote || quote.ltp <= 0) {
+    throw new Error("FYERS live quote unavailable for " + symbol + ".");
+  }
+  if (candles3m.length < 25 || candles5m.length < 25) {
+    throw new Error("Not enough real FYERS 3-minute / 5-minute candles for " + symbol + ".");
+  }
+  return {
+    symbol,
+    spot: quote.ltp,
+    prevClose: quote.prevClose,
+    candles3m,
+    candles5m,
+    updatedAt: new Date().toISOString(),
+  };
 }
