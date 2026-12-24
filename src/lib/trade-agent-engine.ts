@@ -9,6 +9,7 @@ import {
   pickTradeLevels,
 } from "./yahoo-adapter";
 import { isPastNewEntryCutoff } from "./market-hours";
+import { daysUntil, getDefaultExpiry } from "./expiry-utils";
 
 export type AgentTimeframe = "3min" | "5min";
 
@@ -195,6 +196,9 @@ export function analyzeTradeAgent(
   const candleAgeMs = signal3m
     ? now - (new Date(signal3m.candleAt).getTime() + 3 * 60_000)
     : Number.POSITIVE_INFINITY;
+  const candle5AgeMs = signal5m
+    ? now - (new Date(signal5m.candleAt).getTime() + 5 * 60_000)
+    : Number.POSITIVE_INFINITY;
   const snapshotAgeMs = now - new Date(snapshot.metrics.updatedAt).getTime();
   const quoteGapPct = market.spot > 0
     ? Math.abs(snapshotSpot - market.spot) / market.spot * 100
@@ -202,6 +206,7 @@ export function analyzeTradeAgent(
 
   if (!signal3m || !signal5m) blockers.push("Not enough completed FYERS 3-minute and 5-minute candles.");
   if (candleAgeMs > 10 * 60_000 || candleAgeMs < -60_000) blockers.push("Latest completed 3-minute candle is stale or has an invalid timestamp.");
+  if (candle5AgeMs > 12 * 60_000 || candle5AgeMs < -60_000) blockers.push("Latest completed 5-minute candle is stale or has an invalid timestamp.");
   if (snapshotAgeMs > 120_000 || snapshotAgeMs < -30_000) blockers.push("Option-chain snapshot is stale.");
   if (quoteCandleGapPct > 0.75) blockers.push("Live quote and latest completed candle differ by more than 0.75%.");
   if (quoteGapPct > 0.35) blockers.push("FYERS quote and option-chain spot differ by more than 0.35%; signal blocked to prevent symbol/data mismatch.");
@@ -292,7 +297,8 @@ export function analyzeTradeAgent(
         blockers.push("Selected option IV is unavailable; premium risk levels cannot be calculated.");
         action = "WAIT";
       } else {
-        const daysToExpiry = 1;
+        const expiryIso = getDefaultExpiry(symbol).iso;
+        const daysToExpiry = daysUntil(expiryIso);
         const greeks = computeGreeks(market.spot, selectedRow.strike, iv, daysToExpiry);
         const levels = pickTradeLevels({
           spot: market.spot,
