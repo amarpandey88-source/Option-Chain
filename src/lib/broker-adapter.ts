@@ -745,7 +745,7 @@ export async function generateSnapshotBroker(symbol: Symbol, expiryOverride?: st
     const fyersChain = await fetchFyersOptionChain(symbol, expiryOverride);
     brokerRows = fyersChain.rows;
     realFyersVix = fyersChain.indiaVix;
-    fyersReal = symbol === "SENSEX" ? null : await fetchFyersMarketData(symbol as "NIFTY" | "BANKNIFTY", cfg.fyers.appId, cfg.fyers.accessToken);
+    fyersReal = await fetchFyersMarketData(symbol, cfg.fyers.appId, cfg.fyers.accessToken);
     if (fyersReal && realFyersVix !== undefined) {
       spot = fyersReal.spot; prevSpot = fyersReal.prevClose; vix = realFyersVix;
     } else {

@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.0.28] - 2026-12-24
+
+### Added
+- Added an AI Trade Agent tab scanning SENSEX, NIFTY and BANKNIFTY with real FYERS 3-minute and 5-minute candles.
+- Added explainable 3m/5m technical alignment, option-chain PCR/OI confirmation, stale-data and quote-mismatch blockers, plus option-premium Entry/SL/Targets.
+- Added desktop, in-app, sound and configured Telegram alerts for newly confirmed Agent signals.
+- Added an explicit Paper Trade action that writes a simulated position to the existing Trade Journal. The Agent does not call any broker order-placement API.
+
+### Safety
+- The Agent requires a FYERS connection and verified live broker data; it does not fall back to estimated Yahoo option-chain values or synthetic candles.
+- Paper-trade guidance is only available after the 3m and 5m signals align on consecutive scans and liquidity/data-quality checks pass.
+- All real order execution remains disabled.
+
+
 All notable changes to **Option Chain Pulse** are documented here, newest
 version first.
 
