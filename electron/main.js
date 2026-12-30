@@ -374,8 +374,8 @@ function createWindow() {
       hasShownTrayHint = true;
       try {
         new Notification({
-          title: "Option Chain Pulse is still running",
-          body: "Still watching the market in the background. Click the tray icon to reopen, or Quit from there to fully exit.",
+          title: "Option Chain Pulse is still open",
+          body: "The desktop window is hidden. Cloud monitoring continues on the shared server. Click the tray icon to reopen, or Quit to close the desktop app.",
         }).show();
       } catch { /* Notification unsupported on this platform — non-critical */ }
     }
