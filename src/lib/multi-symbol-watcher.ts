@@ -88,6 +88,9 @@ export function setActivelyViewedSymbol(symbol: Symbol | null) {
 }
 
 function currentlyHandsOff(symbol: Symbol): boolean {
+  // Cloud mode has one central watcher for all symbols; never hand a symbol
+  // to a particular browser tab, otherwise two devices could leave a gap.
+  if (process.env.OCP_CLOUD_MODE === "true") return false;
   if (activelyViewedSymbol !== symbol) return false;
   return Date.now() - activelyViewedAt < ACTIVE_VIEW_TIMEOUT_MS;
 }
@@ -446,6 +449,8 @@ export function ensureWatcherStarted() {
   if (started) return;
   started = true;
   console.log(`[multi-symbol-watcher] started — polling ${ALL_SYMBOLS.join(", ")} every ${POLL_INTERVAL_MS / 1000}s, firing at ${HIGH_CONFIDENCE_THRESHOLD}%+ confidence`);
-  tick(); // fire the first check immediately rather than waiting a full interval
+  // Allow the HTTP listener to finish binding before this process makes
+  // its first loopback API calls (also works when started by instrumentation).
+  setTimeout(() => { void tick(); }, 10_000);
   setInterval(tick, POLL_INTERVAL_MS);
 }
