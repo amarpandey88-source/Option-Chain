@@ -8,6 +8,8 @@ RUN python3 -m venv /opt/ocp-venv
 ENV PATH="/opt/ocp-venv/bin:${PATH}"
 ENV ELECTRON_SKIP_BINARY_DOWNLOAD=1
 ENV NEXT_TELEMETRY_DISABLED=1
+# Prisma generate reads the datasource env even during dependency installation.
+ENV DATABASE_URL=file:./db/custom.db
 
 WORKDIR /app
 
