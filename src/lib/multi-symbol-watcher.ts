@@ -256,7 +256,7 @@ async function fireTrade(symbol: Symbol, snapshot: OptionChainSnapshot, dataSour
   const alertId = `bg-${symbol}-${Date.now()}`;
   try {
     const res = await fetch(`${INTERNAL_API_BASE}/api/trade-journal`, {
-      method: "POST", headers: { "Content-Type": "application/json" },
+      method: "POST", headers: INTERNAL_API_HEADERS,
       body: JSON.stringify({
         alertId, symbol, action: rec.action, optionType: rec.optionType, strike: rec.strike,
         entryPremium: rec.entry, stopLoss: rec.stopLoss, target1: rec.target1, target2: rec.target2, target3: rec.target3,
