@@ -4,6 +4,7 @@ import "./globals.css";
 import { Toaster as SonnerToaster } from "@/components/ui/sonner";
 import { Providers } from "@/components/providers";
 import { HelpWhatsNew } from "@/components/option-chain/help-whats-new";
+import { SessionControls } from "@/components/auth/session-controls";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -46,7 +47,7 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased bg-[#0a0e14] text-slate-100`}
       >
-        <Providers><div className="relative min-h-screen">{children}<HelpWhatsNew /></div></Providers>
+        <Providers><div className="relative min-h-screen">{children}<HelpWhatsNew /><SessionControls /></div></Providers>
         <SonnerToaster position="top-right" theme="dark" toastOptions={{ style: { background: "#0f1620", border: "1px solid #1c2530", color: "#e2e8f0" } }} />
       </body>
     </html>
