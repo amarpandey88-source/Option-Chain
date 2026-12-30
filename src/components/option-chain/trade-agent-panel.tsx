@@ -240,7 +240,19 @@ export function TradeAgentPanel() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          alertId: "agent-paper-" + result.symbol + "-" + Date.now(),
+          // Use the completed 3m/5m candle pair as the signal identity. The
+          // same setup viewed from PC and Android therefore shares one
+          // journal ID instead of creating duplicate paper entries.
+          alertId: [
+            "agent-paper",
+            result.symbol,
+            result.action.replace(/\\s+/g, ""),
+            plan.optionType,
+            plan.strike,
+            plan.expiry.replace(/-/g, ""),
+            result.signal3m?.candleAt ? String(Date.parse(result.signal3m.candleAt)) : "missing3m",
+            result.signal5m?.candleAt ? String(Date.parse(result.signal5m.candleAt)) : "missing5m",
+          ].join("-"),
           symbol: result.symbol,
           action: result.action,
           optionType: plan.optionType,
@@ -262,7 +274,11 @@ export function TradeAgentPanel() {
       });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.error || "Could not record the paper trade.");
-      toast.success("Paper trade saved to Trade Journal", { description: result.symbol + " " + result.action + " " + plan.strike + " · No FYERS order was placed." });
+      if (body.duplicate) {
+        toast("This paper signal is already in the Journal", { description: "It was recorded from this or another device. No duplicate entry was added." });
+      } else {
+        toast.success("Paper trade saved to Trade Journal", { description: result.symbol + " " + result.action + " " + plan.strike + " · No FYERS order was placed." });
+      }
     } catch (err) {
       toast.error("Paper trade could not be saved", { description: err instanceof Error ? err.message : String(err) });
     } finally {
