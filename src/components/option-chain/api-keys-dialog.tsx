@@ -94,6 +94,7 @@ export function ApiKeysDialog({ onConfigChanged }: ApiKeysDialogProps) {
   const [oauthStatus, setOauthStatus] = useState<"idle" | "waiting" | "success" | "error">("idle");
   const [oauthError, setOauthError] = useState("");
   const [redirectUriCopied, setRedirectUriCopied] = useState(false);
+  const [fyersRedirectUri, setFyersRedirectUri] = useState("http://127.0.0.1:3000/api/broker-config/fyers/callback");
   const oauthPollRef = useRef<{ timer: ReturnType<typeof setInterval> | null; popup: Window | null }>({ timer: null, popup: null });
 
   // Check current config status
@@ -107,7 +108,13 @@ export function ApiKeysDialog({ onConfigChanged }: ApiKeysDialogProps) {
   };
 
   useEffect(() => {
-    if (open) checkStatus();
+    if (open) {
+      checkStatus();
+      fetch("/api/broker-config/fyers/authorize", { cache: "no-store" })
+        .then(response => response.json())
+        .then(body => { if (body.redirectUri) setFyersRedirectUri(body.redirectUri); })
+        .catch(() => {});
+    }
   }, [open]);
 
   // Stop any in-flight OAuth poll/popup if the dialog is closed mid-flow.
@@ -182,7 +189,7 @@ export function ApiKeysDialog({ onConfigChanged }: ApiKeysDialogProps) {
   };
 
   const handleCopyRedirectUri = () => {
-    navigator.clipboard.writeText("http://127.0.0.1:3000/api/broker-config/fyers/callback").then(() => {
+    navigator.clipboard.writeText(fyersRedirectUri).then(() => {
       setRedirectUriCopied(true);
       setTimeout(() => setRedirectUriCopied(false), 2000);
     });
