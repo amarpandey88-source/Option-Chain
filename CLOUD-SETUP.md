@@ -52,7 +52,7 @@ The packaged Windows app now opens the same cloud URL in its Electron window. In
 ## Important notes
 
 - The current app is a private single-workspace setup: all devices use the same password and the same journal. It is not a multi-user SaaS account system.
-- The old SQLite history in an already-installed PC app's local AppData database is not automatically uploaded by this change. Keep that file backed up; migrate it before relying only on the new cloud Journal.
+- The old SQLite history in an already-installed PC app's local AppData database is not automatically uploaded by this change. On Windows, back up `%APPDATA%\\OptionChainPulse\\db\\custom.db` before installing the cloud-connected desktop release. Old trades/history will not appear in the cloud Journal unless imported separately.
 - The AI Trade Agent remains analysis and paper-trade guidance only. This update does not enable live FYERS order placement.
 - Cloud hosting requires an always-on service and a persistent disk. The Render Blueprint uses a paid Starter web service because a sleeping/free ephemeral service is not suitable for continuous market monitoring and persistent data.
 - Android is a cloud-connected WebView app and requires an internet connection. Analysis works while the app is open; background SL/target monitoring is performed by the cloud watcher. To receive Android push notifications while the app is closed, an FCM push-notification integration and Firebase project configuration are a separate follow-up.
