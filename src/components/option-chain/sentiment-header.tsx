@@ -6,7 +6,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { Activity, RefreshCw, Zap, Clock } from "lucide-react";
+import { Activity, RefreshCw, Zap, Clock, ShieldCheck } from "lucide-react";
 import { Sentiment, Symbol } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { AlertManager, AlertConfig, AlertEvent } from "./alert-manager";
@@ -26,6 +26,7 @@ interface SentimentHeaderProps {
   brokerConfigured: boolean; onBrokerConfigChanged: () => void;
   dataSource: "nse" | "broker"; onDataSourceChange: (s: "nse" | "broker") => void;
   brokerProvider: string | null;
+  serverManagedAlerts: boolean;
 }
 
 const SENTIMENT_STYLE: Record<Sentiment, { bg: string; text: string; dot: string; label: string }> = {
@@ -41,7 +42,7 @@ export function SentimentHeader({
   alertConfig, onAlertConfigChange, onPreviewSound, lastAlert, onDismissAlert, tradesToday,
   refreshIntervalSec, onRefreshIntervalChange,
   brokerConfigured, onBrokerConfigChanged,
-  dataSource, onDataSourceChange, brokerProvider,
+  dataSource, onDataSourceChange, brokerProvider, serverManagedAlerts,
 }: SentimentHeaderProps) {
   const s = SENTIMENT_STYLE[sentiment];
   const time = new Date(updatedAt).toLocaleTimeString("en-IN", { hour12: false });
@@ -117,7 +118,13 @@ export function SentimentHeader({
 
             <ApiKeysDialog onConfigChanged={onBrokerConfigChanged} />
 
-            <AlertManager config={alertConfig} onConfigChange={onAlertConfigChange} onPreviewSound={onPreviewSound} lastAlert={lastAlert} onDismissAlert={onDismissAlert} tradesToday={tradesToday} />
+            {serverManagedAlerts ? (
+              <div className="inline-flex h-9 items-center gap-1.5 rounded-md border border-cyan-800/50 bg-cyan-950/30 px-2.5 text-[11px] font-semibold text-cyan-300">
+                <ShieldCheck className="h-3.5 w-3.5" /> CLOUD ALERTS
+              </div>
+            ) : (
+              <AlertManager config={alertConfig} onConfigChange={onAlertConfigChange} onPreviewSound={onPreviewSound} lastAlert={lastAlert} onDismissAlert={onDismissAlert} tradesToday={tradesToday} />
+            )}
 
             <Button variant="outline" size="sm" onClick={onToggleAuto} className={cn("bg-[#0f1620] border-[#1c2530] text-slate-300 hover:text-slate-100 hover:bg-[#1a2230]", autoRefresh && "border-emerald-700/50 text-emerald-400 hover:text-emerald-300")}>
               <Zap className="h-3.5 w-3.5 mr-1" />{autoRefresh ? "AUTO ON" : "AUTO OFF"}
