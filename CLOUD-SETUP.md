@@ -46,7 +46,8 @@ The packaged Windows app now opens the same cloud URL in its Electron window. In
 - Market analysis and AI Trade Agent use the same cloud-hosted server and FYERS connection.
 - Trade Journal entries, closures, and performance data are stored in the shared server database.
 - Broker credentials and Telegram configuration are saved in the server's persistent data directory.
-- The background market watcher runs on the cloud service, so it is not dependent on keeping the Windows PC window open.
+- The background market watcher runs on the cloud service, so it is not dependent on keeping the Windows PC window open. In cloud mode it monitors all three indices centrally, while browser-side legacy alerts are disabled to avoid duplicate PC/mobile paper entries.
+- The central legacy watcher currently uses fixed guardrails: 80% signal confidence, at most two paper entries per index per day, a ₹2,000 daily loss limit per index, and a 15-minute cool-off after a loss. The per-device Alert Settings controls are replaced by a Cloud Alerts indicator in hosted mode.
 
 ## Important notes
 
@@ -54,4 +55,4 @@ The packaged Windows app now opens the same cloud URL in its Electron window. In
 - The old SQLite history in an already-installed PC app's local AppData database is not automatically uploaded by this change. Keep that file backed up; migrate it before relying only on the new cloud Journal.
 - The AI Trade Agent remains analysis and paper-trade guidance only. This update does not enable live FYERS order placement.
 - Cloud hosting requires an always-on service and a persistent disk. The Render Blueprint uses a paid Starter web service because a sleeping/free ephemeral service is not suitable for continuous market monitoring and persistent data.
-- Android in-app analysis works while the app is open. Background SL/target monitoring is performed by the cloud watcher. To receive Android push notifications while the app is closed, an FCM push-notification integration and Firebase project configuration are a separate follow-up.
+- Android is a cloud-connected WebView app and requires an internet connection. Analysis works while the app is open; background SL/target monitoring is performed by the cloud watcher. To receive Android push notifications while the app is closed, an FCM push-notification integration and Firebase project configuration are a separate follow-up.
