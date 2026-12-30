@@ -12,6 +12,8 @@ ENV NEXT_TELEMETRY_DISABLED=1
 WORKDIR /app
 
 COPY package.json package-lock.json ./
+# Prisma postinstall needs its schema before npm ci runs.
+COPY prisma ./prisma
 RUN npm ci
 
 COPY . .
