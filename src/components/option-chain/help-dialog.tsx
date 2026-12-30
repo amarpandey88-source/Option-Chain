@@ -77,7 +77,7 @@ const SECTIONS: Section[] = [
         <Sub>One-time setup (do this once, ever)</Sub>
         <UL>
           <LI>Create an app at <B>myapi.fyers.in/dashboard</B>.</LI>
-          <LI>Set the app's <B>Redirect URL</B> to exactly: <Code>http://127.0.0.1:3000/api/broker-config/fyers/callback</Code></LI>
+          <LI>Set the app's <B>Redirect URL</B> to the exact HTTPS address displayed in Option Chain Pulse → API Keys → FYERS. Copy it from that panel.</LI>
           <LI>Copy the <B>App ID</B> and <B>Secret ID</B> into the API Keys dialog.</LI>
         </UL>
         <Sub>Every day after that</Sub>
