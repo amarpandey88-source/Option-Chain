@@ -313,7 +313,7 @@ export function ApiKeysDialog({ onConfigChanged }: ApiKeysDialogProps) {
             </div>
             <div className="flex items-center gap-1.5">
               <code className="flex-1 text-[11px] text-cyan-300 font-mono bg-[#0f1620] border border-[#1c2530] rounded px-2 py-1 truncate">
-                http://127.0.0.1:3000/api/broker-config/fyers/callback
+                {fyersRedirectUri}
               </code>
               <Button size="sm" variant="outline" className="h-7 px-2 bg-[#0f1620] border-[#1c2530]" onClick={handleCopyRedirectUri}>
                 {redirectUriCopied ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3 text-slate-400" />}
