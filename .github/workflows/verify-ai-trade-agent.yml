@@ -30,3 +30,6 @@ jobs:
 
       - name: Next.js production build
         run: npm run build
+
+      - name: Build cloud Docker image
+        run: docker build --tag option-chain-pulse-cloud:pr-check .
