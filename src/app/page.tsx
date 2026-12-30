@@ -652,11 +652,11 @@ export default function Home() {
         )}
         <Tabs value={mainView} onValueChange={v => setMainView(v as "overview" | "chain" | "smart" | "agent")}>
           <div className="flex items-center justify-between flex-wrap gap-2">
-            <TabsList className="bg-[#0f1620] border border-[#1c2530]">
-              <TabsTrigger value="overview" className="data-[state=active]:bg-amber-500/10 data-[state=active]:text-amber-400 text-slate-400">Dashboard</TabsTrigger>
-              <TabsTrigger value="chain" className="data-[state=active]:bg-amber-500/10 data-[state=active]:text-amber-400 text-slate-400">Option Chain</TabsTrigger>
-              <TabsTrigger value="smart" className="data-[state=active]:bg-amber-500/10 data-[state=active]:text-amber-400 text-slate-400">AI / Smart Signal</TabsTrigger>
-              <TabsTrigger value="agent" className="data-[state=active]:bg-cyan-500/10 data-[state=active]:text-cyan-300 text-slate-400">AI Trade Agent</TabsTrigger>
+            <TabsList className="max-w-full flex-nowrap justify-start overflow-x-auto bg-[#0f1620] border border-[#1c2530]">
+              <TabsTrigger value="overview" className="shrink-0 whitespace-nowrap data-[state=active]:bg-amber-500/10 data-[state=active]:text-amber-400 text-slate-400">Dashboard</TabsTrigger>
+              <TabsTrigger value="chain" className="shrink-0 whitespace-nowrap data-[state=active]:bg-amber-500/10 data-[state=active]:text-amber-400 text-slate-400">Option Chain</TabsTrigger>
+              <TabsTrigger value="smart" className="shrink-0 whitespace-nowrap data-[state=active]:bg-amber-500/10 data-[state=active]:text-amber-400 text-slate-400">AI / Smart Signal</TabsTrigger>
+              <TabsTrigger value="agent" className="shrink-0 whitespace-nowrap data-[state=active]:bg-cyan-500/10 data-[state=active]:text-cyan-300 text-slate-400">AI Trade Agent</TabsTrigger>
             </TabsList>
             <div className="flex items-center gap-2">
               <PerformanceDashboard symbol={symbol} />
