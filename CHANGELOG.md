@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.0.29] - 2026-12-30
+
+### Added
+- Added a shared cloud workspace with a single private login used by the Windows desktop app and Android client.
+- Added a Render Blueprint and Docker deployment for an always-on Node.js server with persistent SQLite storage, server-side broker credentials, and cloud background monitoring.
+- Added an Android Capacitor project and GitHub Actions workflow that builds an installable debug APK against the hosted cloud URL.
+- Packaged Windows builds now open the same cloud workspace; local development continues to use the local Next.js server.
+- FYERS OAuth now advertises and uses the hosted HTTPS callback URL in cloud mode.
+
+### Security and compatibility
+- Protected app pages and API routes with an HTTP-only signed session cookie. Background watcher API calls use a separate server-only internal token.
+- Cloud setup requires an owner password, session signing secret, internal API secret, and persistent disk.
+- Existing PC-local SQLite history is not auto-imported into the cloud database; keep a backup before moving to the cloud-connected desktop build.
+- Android push notifications while the app is closed still require a separate Firebase Cloud Messaging integration.
+
+### Safety
+- AI Trade Agent remains signal and paper-trade guidance only. This update does not enable live broker order placement.
+
 ## [1.0.28] - 2026-12-24
 
 ### Added

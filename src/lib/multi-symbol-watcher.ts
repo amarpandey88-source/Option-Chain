@@ -44,6 +44,8 @@ const LOT_SIZE: Record<Symbol, number> = { NIFTY: 65, BANKNIFTY: 30, SENSEX: 20 
 const MAX_TRADES_PER_DAY_PER_SYMBOL = 2;
 const DAILY_LOSS_LIMIT_PER_SYMBOL = 2000;
 const COOLOFF_AFTER_LOSS_MIN = 15;
+const INTERNAL_API_BASE = `http://127.0.0.1:${process.env.PORT || "3000"}`;
+const INTERNAL_API_HEADERS = { "Content-Type": "application/json", "x-ocp-internal-token": process.env.OCP_INTERNAL_TOKEN || "" };
 
 let started = false;
 let tickInProgress = false;
@@ -73,6 +75,10 @@ const tickUnsubscribers: Partial<Record<Symbol, () => void>> = {};
 // Called by the frontend on symbol change (see the heartbeat effect in
 // page.tsx) so this watcher knows to leave that one alone.
 export function setActivelyViewedSymbol(symbol: Symbol | null) {
+  // In cloud mode the server owns all three symbols regardless of which
+  // device is viewing the dashboard. Client heartbeats must not release its
+  // central FYERS WebSocket subscriptions.
+  if (process.env.OCP_CLOUD_MODE === "true") return;
   const previous = activelyViewedSymbol;
   activelyViewedSymbol = symbol;
   activelyViewedAt = Date.now();
@@ -86,6 +92,9 @@ export function setActivelyViewedSymbol(symbol: Symbol | null) {
 }
 
 function currentlyHandsOff(symbol: Symbol): boolean {
+  // Cloud mode has one central watcher for all symbols; never hand a symbol
+  // to a particular browser tab, otherwise two devices could leave a gap.
+  if (process.env.OCP_CLOUD_MODE === "true") return false;
   if (activelyViewedSymbol !== symbol) return false;
   return Date.now() - activelyViewedAt < ACTIVE_VIEW_TIMEOUT_MS;
 }
@@ -178,8 +187,8 @@ function maybeMoveToBreakeven(symbol: Symbol, trade: OpenTradeRecord, premium: n
 
   void (async () => {
     try {
-      await fetch(`http://127.0.0.1:3000/api/trade-journal/${trade.id}`, {
-        method: "PATCH", headers: { "Content-Type": "application/json" },
+      await fetch(`${INTERNAL_API_BASE}/api/trade-journal/${trade.id}`, {
+        method: "PATCH", headers: INTERNAL_API_HEADERS,
         body: JSON.stringify({ stopLoss: trade.entryPremium }),
       });
     } catch (err) {
@@ -200,8 +209,8 @@ async function closeTrade(symbol: Symbol, trade: OpenTradeRecord, premium: numbe
   const durationSec = Math.round((Date.now() - new Date(trade.openedAt).getTime()) / 1000);
   const wasBreakeven = exitReason === "SL_HIT" && isBreakevenActive(trade);
   try {
-    await fetch(`http://127.0.0.1:3000/api/trade-journal/${trade.id}`, {
-      method: "PATCH", headers: { "Content-Type": "application/json" },
+    await fetch(`${INTERNAL_API_BASE}/api/trade-journal/${trade.id}`, {
+      method: "PATCH", headers: INTERNAL_API_HEADERS,
       body: JSON.stringify({ status: exitReason, exitReason: wasBreakeven ? `Breakeven stop hit at premium ${premium.toFixed(0)} (SL had trailed to entry after 50% of target)` : exitReason, exitPremium: premium, exitSpot, pnlPerLot, totalPnl, pnlPercent, durationSec }),
     });
   } catch (err) {
@@ -253,8 +262,8 @@ async function fireTrade(symbol: Symbol, snapshot: OptionChainSnapshot, dataSour
   const rec = snapshot.recommendation;
   const alertId = `bg-${symbol}-${Date.now()}`;
   try {
-    const res = await fetch("http://127.0.0.1:3000/api/trade-journal", {
-      method: "POST", headers: { "Content-Type": "application/json" },
+    const res = await fetch(`${INTERNAL_API_BASE}/api/trade-journal`, {
+      method: "POST", headers: INTERNAL_API_HEADERS,
       body: JSON.stringify({
         alertId, symbol, action: rec.action, optionType: rec.optionType, strike: rec.strike,
         entryPremium: rec.entry, stopLoss: rec.stopLoss, target1: rec.target1, target2: rec.target2, target3: rec.target3,
@@ -277,7 +286,7 @@ async function fireTrade(symbol: Symbol, snapshot: OptionChainSnapshot, dataSour
 
 async function checkOpenTrade(symbol: Symbol, snapshot: OptionChainSnapshot) {
   try {
-    const res = await fetch(`http://127.0.0.1:3000/api/trade-journal?status=OPEN&symbol=${symbol}&limit=5`, { cache: "no-store" });
+    const res = await fetch(`${INTERNAL_API_BASE}/api/trade-journal?status=OPEN&symbol=${symbol}&limit=5`, { cache: "no-store", headers: INTERNAL_API_HEADERS });
     const data = await res.json();
     const openTrade: OpenTradeRecord | undefined = (data.trades || [])[0];
     if (!openTrade) { status[symbol].openTradeId = null; status[symbol].openTradePremium = null; releaseTickSubscription(symbol); return; }
@@ -314,7 +323,7 @@ async function checkOpenTrade(symbol: Symbol, snapshot: OptionChainSnapshot) {
 
 async function getTodayStatsForSymbol(symbol: Symbol): Promise<{ count: number; totalPnl: number; lastLossClosedAt: number | null }> {
   try {
-    const res = await fetch(`http://127.0.0.1:3000/api/trade-journal?symbol=${symbol}&limit=100`, { cache: "no-store" });
+    const res = await fetch(`${INTERNAL_API_BASE}/api/trade-journal?symbol=${symbol}&limit=100`, { cache: "no-store", headers: INTERNAL_API_HEADERS });
     const data = await res.json();
     const trades = (data.trades || []) as { status: string; openedAt: string; closedAt: string | null; totalPnl: number | null }[];
     // "Today" in IST, matching how the rest of the app reasons about the
@@ -444,6 +453,8 @@ export function ensureWatcherStarted() {
   if (started) return;
   started = true;
   console.log(`[multi-symbol-watcher] started — polling ${ALL_SYMBOLS.join(", ")} every ${POLL_INTERVAL_MS / 1000}s, firing at ${HIGH_CONFIDENCE_THRESHOLD}%+ confidence`);
-  tick(); // fire the first check immediately rather than waiting a full interval
+  // Allow the HTTP listener to finish binding before this process makes
+  // its first loopback API calls (also works when started by instrumentation).
+  setTimeout(() => { void tick(); }, 10_000);
   setInterval(tick, POLL_INTERVAL_MS);
 }

@@ -1,10 +1,11 @@
 name: Build & Publish Windows .exe
 
-# Runs automatically whenever you push a version tag (e.g. v1.0.2), and can
-# also be triggered manually from the Actions tab for a test build that
-# does NOT publish a release.
+# Build a cloud-connected desktop installer for every main-branch update.
+# Version tags and an explicitly-confirmed manual run can publish releases.
 on:
   push:
+    branches:
+      - main
     tags:
       - "v*.*.*"
   workflow_dispatch:
@@ -25,7 +26,7 @@ jobs:
     # electron-builder needs to run ON Windows to produce a Windows
     # installer (NSIS) reliably, especially since this project's
     # Prisma engine binaryTargets includes "windows" and the packaged
-    # app is meant to run natively there.
+    # app is meant to run natively on Windows.
     runs-on: windows-latest
 
     steps:
@@ -44,13 +45,11 @@ jobs:
       - name: Build Next.js app
         run: npm run electron:build
 
-      # Two paths:
-      #  - A pushed tag (v1.0.2 etc) always publishes a real release.
-      #  - A manual run only publishes if the "publish" checkbox was ticked;
-      #    otherwise it just builds the .exe as a downloadable workflow
-      #    artifact, for testing a build without creating a public release.
+      # A pushed version tag always publishes. A manual run publishes only
+      # when its checkbox is enabled. Main-branch pushes produce an installable
+      # artifact without making a public release automatically.
       - name: Package & publish (tag push, or manual run with publish=true)
-        if: startsWith(github.ref, 'refs/tags/v') || github.event.inputs.publish == 'true'
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && github.event.inputs.publish == 'true')
         run: npx electron-builder --win --x64 --publish always
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -59,7 +58,7 @@ jobs:
       # release. Draft releases are invisible to electron-updater, so make
       # the release public after all assets have finished uploading.
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v') || github.event.inputs.publish == 'true'
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && github.event.inputs.publish == 'true')
         shell: pwsh
         run: |
           $version = node -p "require('./package.json').version"
@@ -67,8 +66,8 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Package only, no publish (manual test run)
-        if: github.event_name == 'workflow_dispatch' && github.event.inputs.publish != 'true'
+      - name: Package only, no publish (main branch or manual test run)
+        if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.event.inputs.publish != 'true')
         run: npx electron-builder --win --x64 --publish never
 
       - name: Upload build as workflow artifact

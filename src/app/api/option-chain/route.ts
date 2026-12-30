@@ -86,7 +86,7 @@ export async function GET(req: NextRequest) {
       const s = await generateSnapshotYahoo(sym, expiry);
       const snapshot = await withPandasData(await withPersistedHistory(s, sym, "nse"));
       return NextResponse.json(
-        { ...snapshot, dataSource: "nse-view-only", alertsAllowed: false },
+        { ...snapshot, dataSource: "nse-view-only", alertsAllowed: false, serverManagedAlerts: process.env.OCP_CLOUD_MODE === "true" },
         { headers: noStoreHeaders }
       );
     } catch (err) {
@@ -120,7 +120,7 @@ export async function GET(req: NextRequest) {
     // measurement (see signal-log.ts). Never awaited, never throws.
     void import("@/lib/signal-log").then(m => m.logSignal(s, `broker-${getConfiguredBroker()}`, "dashboard"));
     return NextResponse.json(
-      { ...snapshot, dataSource: `broker-${getConfiguredBroker()}`, alertsAllowed: true },
+      { ...snapshot, dataSource: `broker-${getConfiguredBroker()}`, alertsAllowed: true, serverManagedAlerts: process.env.OCP_CLOUD_MODE === "true" },
       { headers: noStoreHeaders }
     );
   } catch (err) {

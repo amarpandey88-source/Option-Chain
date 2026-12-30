@@ -5,12 +5,35 @@ export type BrokerProvider = "icici" | "angel" | "dhan" | "fyers" | "zerodha" | 
 
 // In the packaged Electron app, electron/main.js sets OCP_USER_DATA_DIR to
 // a per-user, always-writable folder (Electron's app.getPath('userData')).
-// The app's own install folder (process.cwd() after the chdir in main.js)
-// can be read-only to a normal user — e.g. when installed under
-// C:\Program Files, which requires Administrator rights to write to — so
-// .env.local must live in userData, not next to the app itself.
+// Cloud hosting sets it to the mounted persistent disk. Keeping both in the
+// same directory contract lets the shared server reload broker credentials
+// after a container restart without placing secrets in source control.
 export function configDir(): string {
   return process.env.OCP_USER_DATA_DIR || process.cwd();
+}
+
+// Load credentials saved by writeBrokerConfig() from the persistent data
+// directory. Next.js only auto-loads .env.local from the project root; in
+// cloud mode the file deliberately lives on the mounted data disk instead.
+// Call this once during server instrumentation, before routes/watchers start.
+export function loadPersistedBrokerConfig(): boolean {
+  const envPath = path.join(configDir(), ".env.local");
+  if (!fs.existsSync(envPath)) return false;
+
+  const content = fs.readFileSync(envPath, "utf-8");
+  for (const line of content.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const equalsAt = trimmed.indexOf("=");
+    if (equalsAt <= 0) continue;
+
+    const key = trimmed.slice(0, equalsAt).trim();
+    const value = trimmed.slice(equalsAt + 1);
+    // Explicit deployment environment variables take precedence over the
+    // persisted UI settings; otherwise restore the last saved broker token.
+    if (key && !process.env[key]) process.env[key] = value;
+  }
+  return true;
 }
 
 // Builds the .env.local content for one provider + credential set. Shared
@@ -47,9 +70,8 @@ export function buildEnvVars(provider: BrokerProvider, credentials: Record<strin
 }
 
 // Writes credentials to .env.local AND applies them to the running process
-// immediately (no restart needed). Used by both the manual "Save Keys"
-// button and the Fyers OAuth callback, so a completed in-app login takes
-// effect exactly the same way a manually-pasted token would.
+// immediately (no restart needed). The persistent file is reloaded on the
+// next cloud server startup by loadPersistedBrokerConfig().
 export function writeBrokerConfig(provider: BrokerProvider, credentials: Record<string, string>) {
   const envVars = buildEnvVars(provider, credentials);
   const lines: string[] = [
@@ -61,5 +83,6 @@ export function writeBrokerConfig(provider: BrokerProvider, credentials: Record<
   fs.mkdirSync(dir, { recursive: true });
   const envPath = path.join(dir, ".env.local");
   fs.writeFileSync(envPath, lines.join("\n"), "utf-8");
+  try { fs.chmodSync(envPath, 0o600); } catch { /* Windows may not support POSIX modes */ }
   for (const [k, v] of Object.entries(envVars)) process.env[k] = v;
 }

@@ -62,7 +62,7 @@ function detectPotentialReversal(snap: OptionChainSnapshot) {
   return null;
 }
 
-async function fetchSnapshot(symbol: Symbol, source: "nse" | "broker", expiry?: string): Promise<OptionChainSnapshot & { dataSource?: string; alertsAllowed?: boolean }> {
+async function fetchSnapshot(symbol: Symbol, source: "nse" | "broker", expiry?: string): Promise<OptionChainSnapshot & { dataSource?: string; alertsAllowed?: boolean; serverManagedAlerts?: boolean }> {
   const expiryParam = expiry ? `&expiry=${expiry}` : "";
   const res = await fetch(`/api/option-chain?symbol=${symbol}&source=${source}${expiryParam}`, { cache: "no-store" });
   const json = await res.json().catch(() => null);
@@ -196,6 +196,10 @@ export default function Home() {
     staleTime: refreshIntervalSec * 1000 - 1000,
     retry: 1,
   });
+  const effectiveAlertConfig = useMemo(
+    () => data?.serverManagedAlerts ? { ...alertConfig, enabled: false } : alertConfig,
+    [alertConfig, data?.serverManagedAlerts],
+  );
   const { data: storedMarketHistory } = useQuery({
     queryKey: ["market-history", symbol, dataSource],
     queryFn: async () => {
@@ -480,7 +484,7 @@ export default function Home() {
     return { todayPnl: pnl, lastLossClosedAt: losses.length > 0 ? new Date(losses[0].closedAt).getTime() : null };
   })();
 
-  useAlertEngine({ config: alertConfig, snapshot: alertSnapshot, stability: data?.signalStability ? { isLocked: data.signalStability.isLocked, consecutiveCount: data.signalStability.consecutiveCount } : null, tradesToday, hasActiveTrade: !!activeTrade, todayPnl, lastLossClosedAt, onAlert: handleAlert });
+  useAlertEngine({ config: effectiveAlertConfig, snapshot: alertSnapshot, stability: data?.signalStability ? { isLocked: data.signalStability.isLocked, consecutiveCount: data.signalStability.consecutiveCount } : null, tradesToday, hasActiveTrade: !!activeTrade, todayPnl, lastLossClosedAt, onAlert: handleAlert });
 
   useEffect(() => {
     if (!data || !data.alertsAllowed || !alertConfig.enabled) return;
@@ -604,9 +608,17 @@ export default function Home() {
         brokerConfigured={brokerConfigured}
         onBrokerConfigChanged={() => setBrokerCheckNonce(n => n + 1)}
         dataSource={dataSource} onDataSourceChange={setDataSource} brokerProvider={brokerProvider}
+        serverManagedAlerts={!!data?.serverManagedAlerts}
       />
 
       <BackgroundWatchStrip activeSymbol={symbol} />
+      {data?.serverManagedAlerts && (
+        <div className="mx-auto mt-3 w-full max-w-[1600px] px-4 sm:px-6">
+          <div className="rounded-md border border-cyan-800/40 bg-cyan-950/20 px-3 py-2 text-[11px] text-cyan-100/80">
+            <strong className="text-cyan-300">Cloud monitoring active.</strong> One server watches all three indices and records paper alerts for both devices, preventing duplicate PC/mobile journal entries. Cloud watcher risk limits are applied centrally.
+          </div>
+        </div>
+      )}
 
       {dataSource === "broker" && !brokerConfigured ? (
         <>
@@ -641,11 +653,11 @@ export default function Home() {
         )}
         <Tabs value={mainView} onValueChange={v => setMainView(v as "overview" | "chain" | "smart" | "agent")}>
           <div className="flex items-center justify-between flex-wrap gap-2">
-            <TabsList className="bg-[#0f1620] border border-[#1c2530]">
-              <TabsTrigger value="overview" className="data-[state=active]:bg-amber-500/10 data-[state=active]:text-amber-400 text-slate-400">Dashboard</TabsTrigger>
-              <TabsTrigger value="chain" className="data-[state=active]:bg-amber-500/10 data-[state=active]:text-amber-400 text-slate-400">Option Chain</TabsTrigger>
-              <TabsTrigger value="smart" className="data-[state=active]:bg-amber-500/10 data-[state=active]:text-amber-400 text-slate-400">AI / Smart Signal</TabsTrigger>
-              <TabsTrigger value="agent" className="data-[state=active]:bg-cyan-500/10 data-[state=active]:text-cyan-300 text-slate-400">AI Trade Agent</TabsTrigger>
+            <TabsList className="max-w-full flex-nowrap justify-start overflow-x-auto bg-[#0f1620] border border-[#1c2530]">
+              <TabsTrigger value="overview" className="shrink-0 whitespace-nowrap data-[state=active]:bg-amber-500/10 data-[state=active]:text-amber-400 text-slate-400">Dashboard</TabsTrigger>
+              <TabsTrigger value="chain" className="shrink-0 whitespace-nowrap data-[state=active]:bg-amber-500/10 data-[state=active]:text-amber-400 text-slate-400">Option Chain</TabsTrigger>
+              <TabsTrigger value="smart" className="shrink-0 whitespace-nowrap data-[state=active]:bg-amber-500/10 data-[state=active]:text-amber-400 text-slate-400">AI / Smart Signal</TabsTrigger>
+              <TabsTrigger value="agent" className="shrink-0 whitespace-nowrap data-[state=active]:bg-cyan-500/10 data-[state=active]:text-cyan-300 text-slate-400">AI Trade Agent</TabsTrigger>
             </TabsList>
             <div className="flex items-center gap-2">
               <PerformanceDashboard symbol={symbol} />

@@ -143,7 +143,19 @@ export async function POST(req: NextRequest) {
     for (const f of req_) if (body[f] === undefined || body[f] === null) return NextResponse.json({ error: `Missing field: ${f}` }, { status: 400 });
     const existing = await db.tradeJournal.findUnique({ where: { alertId: body.alertId } });
     if (existing) return NextResponse.json({ trade: existing, duplicate: true });
-    const trade = await db.tradeJournal.create({ data: { alertId: body.alertId, symbol: body.symbol, action: body.action, optionType: body.optionType, strike: parseInt(body.strike, 10), entryPremium: parseFloat(body.entryPremium), stopLoss: parseFloat(body.stopLoss), target1: parseFloat(body.target1), target2: parseFloat(body.target2), target3: parseFloat(body.target3), entrySpot: parseFloat(body.entrySpot), confidence: parseInt(body.confidence, 10), sentiment: body.sentiment, dataSource: body.dataSource || "unknown", expiryDate: body.expiryDate || null, regime: body.regime || null, smartFactors: body.smartFactors ? JSON.stringify(body.smartFactors) : null, rationale: body.rationale, status: "OPEN" } });
+    let trade;
+    try {
+      trade = await db.tradeJournal.create({ data: { alertId: body.alertId, symbol: body.symbol, action: body.action, optionType: body.optionType, strike: parseInt(body.strike, 10), entryPremium: parseFloat(body.entryPremium), stopLoss: parseFloat(body.stopLoss), target1: parseFloat(body.target1), target2: parseFloat(body.target2), target3: parseFloat(body.target3), entrySpot: parseFloat(body.entrySpot), confidence: parseInt(body.confidence, 10), sentiment: body.sentiment, dataSource: body.dataSource || "unknown", expiryDate: body.expiryDate || null, regime: body.regime || null, smartFactors: body.smartFactors ? JSON.stringify(body.smartFactors) : null, rationale: body.rationale, status: "OPEN" } });
+    } catch (createError: any) {
+      // Two devices may submit the same signal at the same time. The unique
+      // alertId index is the final concurrency guard: turn a race-lost insert
+      // into the same idempotent response as the earlier pre-check above.
+      if (createError?.code === "P2002") {
+        const duplicate = await db.tradeJournal.findUnique({ where: { alertId: body.alertId } });
+        if (duplicate) return NextResponse.json({ trade: duplicate, duplicate: true });
+      }
+      throw createError;
+    }
     // Best-effort: remember the market context this trade opened in, for the
     // trade-reference learning. A failure here must never fail the journal save.
     if (body.entryContext && typeof body.entryContext === "object") {

@@ -1,0 +1,33 @@
+services:
+  - type: web
+    name: option-chain-pulse-cloud
+    runtime: docker
+    plan: starter
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeploy: true
+    disk:
+      name: option-chain-pulse-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOSTNAME
+        value: 0.0.0.0
+      - key: OCP_USER_DATA_DIR
+        value: /var/data
+      - key: DATABASE_URL
+        value: file:/var/data/custom.db
+      - key: OCP_PUBLIC_URL
+        value: https://option-chain-pulse-cloud.onrender.com
+      - key: OCP_CLOUD_MODE
+        value: "true"
+      - key: OCP_ACCESS_PASSWORD
+        sync: false
+      - key: OCP_AUTH_SECRET
+        sync: false
+      - key: OCP_INTERNAL_TOKEN
+        sync: false

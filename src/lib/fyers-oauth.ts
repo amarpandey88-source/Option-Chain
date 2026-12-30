@@ -34,12 +34,11 @@ import { createHash, randomBytes } from "node:crypto";
 // ============================================================================
 
 export const FYERS_REDIRECT_PATH = "/api/broker-config/fyers/callback";
-// Fixed to 127.0.0.1:3000 because that's the port electron/main.js's
-// in-process Next.js server always listens on (NEXT_PORT), in both
-// `npm run electron:dev` and the packaged Windows app. This exact URL is
-// what the user pastes as their app's "Redirect URL" once when creating
-// it on the Fyers dashboard.
-export const FYERS_REDIRECT_URI = `http://127.0.0.1:3000${FYERS_REDIRECT_PATH}`;
+// In cloud mode OCP_PUBLIC_URL points to the shared HTTPS service. Local
+// development keeps the loopback callback so Electron dev mode still works.
+// The same exact value is shown in the API Keys dialog for FYERS app setup.
+const FYERS_PUBLIC_BASE = (process.env.OCP_PUBLIC_URL || "http://127.0.0.1:3000").replace(/\/+$/, "");
+export const FYERS_REDIRECT_URI = `${FYERS_PUBLIC_BASE}${FYERS_REDIRECT_PATH}`;
 
 interface PendingAuth {
   appId: string;
