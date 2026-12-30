@@ -8,6 +8,10 @@ on:
         required: true
         default: "https://option-chain-pulse-cloud.onrender.com"
         type: string
+  pull_request:
+    paths:
+      - "mobile/**"
+      - ".github/workflows/build-android-apk.yml"
   push:
     branches: [main]
     paths:
@@ -37,6 +41,11 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-36 build-tools;36.0.0"
 
       - name: Install mobile dependencies
         working-directory: mobile
