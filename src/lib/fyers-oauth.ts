@@ -39,7 +39,7 @@ export const FYERS_REDIRECT_PATH = "/api/broker-config/fyers/callback";
 // `npm run electron:dev` and the packaged Windows app. This exact URL is
 // what the user pastes as their app's "Redirect URL" once when creating
 // it on the Fyers dashboard.
-export const FYERS_REDIRECT_URI = `http://127.0.0.1:3000${FYERS_REDIRECT_PATH}`;
+export const FYERS_REDIRECT_URI = `${(process.env.OCP_PUBLIC_URL || "http://127.0.0.1:3000").replace(/\\/+$/, "")}${FYERS_REDIRECT_PATH}`;
 
 interface PendingAuth {
   appId: string;
