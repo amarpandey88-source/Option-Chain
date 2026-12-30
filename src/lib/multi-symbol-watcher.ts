@@ -75,6 +75,10 @@ const tickUnsubscribers: Partial<Record<Symbol, () => void>> = {};
 // Called by the frontend on symbol change (see the heartbeat effect in
 // page.tsx) so this watcher knows to leave that one alone.
 export function setActivelyViewedSymbol(symbol: Symbol | null) {
+  // In cloud mode the server owns all three symbols regardless of which
+  // device is viewing the dashboard. Client heartbeats must not release its
+  // central FYERS WebSocket subscriptions.
+  if (process.env.OCP_CLOUD_MODE === "true") return;
   const previous = activelyViewedSymbol;
   activelyViewedSymbol = symbol;
   activelyViewedAt = Date.now();
