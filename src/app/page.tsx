@@ -196,6 +196,10 @@ export default function Home() {
     staleTime: refreshIntervalSec * 1000 - 1000,
     retry: 1,
   });
+  const effectiveAlertConfig = useMemo(
+    () => data?.serverManagedAlerts ? { ...alertConfig, enabled: false } : alertConfig,
+    [alertConfig, data?.serverManagedAlerts],
+  );
   const { data: storedMarketHistory } = useQuery({
     queryKey: ["market-history", symbol, dataSource],
     queryFn: async () => {
@@ -480,7 +484,7 @@ export default function Home() {
     return { todayPnl: pnl, lastLossClosedAt: losses.length > 0 ? new Date(losses[0].closedAt).getTime() : null };
   })();
 
-  useAlertEngine({ config: data?.serverManagedAlerts ? { ...alertConfig, enabled: false } : alertConfig, snapshot: alertSnapshot, stability: data?.signalStability ? { isLocked: data.signalStability.isLocked, consecutiveCount: data.signalStability.consecutiveCount } : null, tradesToday, hasActiveTrade: !!activeTrade, todayPnl, lastLossClosedAt, onAlert: handleAlert });
+  useAlertEngine({ config: effectiveAlertConfig, snapshot: alertSnapshot, stability: data?.signalStability ? { isLocked: data.signalStability.isLocked, consecutiveCount: data.signalStability.consecutiveCount } : null, tradesToday, hasActiveTrade: !!activeTrade, todayPnl, lastLossClosedAt, onAlert: handleAlert });
 
   useEffect(() => {
     if (!data || !data.alertsAllowed || !alertConfig.enabled) return;
