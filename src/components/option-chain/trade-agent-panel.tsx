@@ -246,7 +246,7 @@ export function TradeAgentPanel() {
           alertId: [
             "agent-paper",
             result.symbol,
-            result.action.replace(/\\s+/g, ""),
+            result.action.replace(" ", ""),
             plan.optionType,
             plan.strike,
             plan.expiry.replace(/-/g, ""),
