@@ -62,7 +62,7 @@ function detectPotentialReversal(snap: OptionChainSnapshot) {
   return null;
 }
 
-async function fetchSnapshot(symbol: Symbol, source: "nse" | "broker", expiry?: string): Promise<OptionChainSnapshot & { dataSource?: string; alertsAllowed?: boolean }> {
+async function fetchSnapshot(symbol: Symbol, source: "nse" | "broker", expiry?: string): Promise<OptionChainSnapshot & { dataSource?: string; alertsAllowed?: boolean; serverManagedAlerts?: boolean }> {
   const expiryParam = expiry ? `&expiry=${expiry}` : "";
   const res = await fetch(`/api/option-chain?symbol=${symbol}&source=${source}${expiryParam}`, { cache: "no-store" });
   const json = await res.json().catch(() => null);
@@ -480,7 +480,7 @@ export default function Home() {
     return { todayPnl: pnl, lastLossClosedAt: losses.length > 0 ? new Date(losses[0].closedAt).getTime() : null };
   })();
 
-  useAlertEngine({ config: alertConfig, snapshot: alertSnapshot, stability: data?.signalStability ? { isLocked: data.signalStability.isLocked, consecutiveCount: data.signalStability.consecutiveCount } : null, tradesToday, hasActiveTrade: !!activeTrade, todayPnl, lastLossClosedAt, onAlert: handleAlert });
+  useAlertEngine({ config: data?.serverManagedAlerts ? { ...alertConfig, enabled: false } : alertConfig, snapshot: alertSnapshot, stability: data?.signalStability ? { isLocked: data.signalStability.isLocked, consecutiveCount: data.signalStability.consecutiveCount } : null, tradesToday, hasActiveTrade: !!activeTrade, todayPnl, lastLossClosedAt, onAlert: handleAlert });
 
   useEffect(() => {
     if (!data || !data.alertsAllowed || !alertConfig.enabled) return;
@@ -607,6 +607,13 @@ export default function Home() {
       />
 
       <BackgroundWatchStrip activeSymbol={symbol} />
+      {data?.serverManagedAlerts && (
+        <div className="mx-auto mt-3 w-full max-w-[1600px] px-4 sm:px-6">
+          <div className="rounded-md border border-cyan-800/40 bg-cyan-950/20 px-3 py-2 text-[11px] text-cyan-100/80">
+            <strong className="text-cyan-300">Cloud monitoring active.</strong> One server watches all three indices and records paper alerts for both devices, preventing duplicate PC/mobile journal entries. Cloud watcher risk limits are applied centrally.
+          </div>
+        </div>
+      )}
 
       {dataSource === "broker" && !brokerConfigured ? (
         <>
