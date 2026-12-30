@@ -14,7 +14,7 @@ function isInternalRequest(request: NextRequest): boolean {
   const expected = process.env.OCP_INTERNAL_TOKEN;
   const supplied = request.headers.get("x-ocp-internal-token") || "";
   if (!expected || expected.length < 32 || supplied.length !== expected.length) return false;
-  // Hash both values first so the comparison is constant-time for equal-length inputs.
+  // Compare all bytes for equal-length secrets instead of returning on the first mismatch.
   const encoder = new TextEncoder();
   const a = encoder.encode(supplied);
   const b = encoder.encode(expected);
