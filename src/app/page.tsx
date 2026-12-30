@@ -608,6 +608,7 @@ export default function Home() {
         brokerConfigured={brokerConfigured}
         onBrokerConfigChanged={() => setBrokerCheckNonce(n => n + 1)}
         dataSource={dataSource} onDataSourceChange={setDataSource} brokerProvider={brokerProvider}
+        serverManagedAlerts={!!data?.serverManagedAlerts}
       />
 
       <BackgroundWatchStrip activeSymbol={symbol} />
