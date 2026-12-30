@@ -43,6 +43,9 @@ const NEXT_PORT = 3000;
 // hostname resolving differently in different places (see the note on
 // httpServer.listen below).
 const NEXT_URL = `http://127.0.0.1:${NEXT_PORT}`;
+// Packaged Windows builds use the same hosted workspace as the Android APK.
+// Change this URL if the Render service is renamed.
+const CLOUD_URL = (process.env.OCP_CLOUD_URL || "https://option-chain-pulse-cloud.onrender.com").replace(/\/+$/, "");
 
 // ---------------------------------------------------------------------------
 // Set up a writable per-user data directory
@@ -347,14 +350,14 @@ function createWindow() {
 <h2 style="color:#fb7185;font-size:15px">This page failed to load</h2>
 <p style="font-size:12px;color:#94a3b8">${safe(errorDescription)} (code ${errorCode})</p>
 <p style="font-size:11px;color:#64748b;word-break:break-all">${safe(validatedURL)}</p>
-<p style="font-size:11px;color:#64748b">If this is your Fyers app's callback URL, double-check the "Redirect URL" set on myapi.fyers.in/dashboard matches EXACTLY: http://127.0.0.1:3000/api/broker-config/fyers/callback</p>
+<p style="font-size:11px;color:#64748b">If this is the Fyers callback URL, make sure the Redirect URL on myapi.fyers.in/dashboard matches the HTTPS URL shown in Option Chain Pulse → API Keys → FYERS.</p>
 </body></html>`)
       );
     });
     console.log(`[electron] OAuth child window opened: ${details.url}`);
   });
 
-  mainWindow.loadURL(NEXT_URL);
+  mainWindow.loadURL(app.isPackaged ? CLOUD_URL : NEXT_URL);
 
   // Hide to tray instead of closing, so the app keeps running in the
   // background — this is what makes Telegram/desktop-notification alerts
@@ -427,29 +430,19 @@ function createTray() {
 // ---------------------------------------------------------------------------
 app.whenReady().then(async () => {
   if (app.isPackaged) {
-    // Production: no server is running yet — start Next.js in-process.
-    console.log("[electron] Starting Next.js server...");
-    try {
-      await startNextServer();
-      console.log("[electron] Next.js server ready.");
-    } catch (err) {
-      console.error("[electron] Next.js server failed to start:", err);
-    }
+    // Production desktop is a secure shell around the shared cloud workspace.
+    // FYERS, SQLite storage, the Journal and background monitoring now live
+    // on the hosted server so Android and Windows see the same account data.
+    console.log(`[electron] Connecting to shared cloud workspace: ${CLOUD_URL}`);
   } else {
-    // Dev: `npm run electron:dev` already starts `next dev` via
-    // `concurrently`, and `wait-on` confirms it's ready on :3000 before
-    // Electron is even launched, so there's nothing to start here.
+    // Dev: `npm run electron:dev` starts `next dev` separately and waits
+    // for :3000 before launching Electron.
     console.log("[electron] Dev mode — reusing the already-running `next dev` server.");
   }
 
   createWindow();
   createTray();
   setupAutoUpdater();
-
-  app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
-    else { mainWindow.show(); mainWindow.focus(); }
-  });
 });
 
 // With hide-to-tray in place (see mainWindow.on("close", ...) above), the
