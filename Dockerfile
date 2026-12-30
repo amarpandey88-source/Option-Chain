@@ -30,6 +30,9 @@ COPY --from=build /app/.next/standalone ./
 COPY --from=build /app/python ./python
 COPY --from=build /app/CHANGELOG.md ./CHANGELOG.md
 COPY --from=build /app/package.json ./package.json
+# Keep Prisma client artifacts and the Linux query engine available in standalone runtime.
+COPY --from=build /app/node_modules/.prisma ./node_modules/.prisma
+COPY --from=build /app/node_modules/@prisma/client ./node_modules/@prisma/client
 COPY --from=build /opt/ocp-venv /opt/ocp-venv
 
 ENV PATH="/opt/ocp-venv/bin:${PATH}"
