@@ -44,6 +44,8 @@ const LOT_SIZE: Record<Symbol, number> = { NIFTY: 65, BANKNIFTY: 30, SENSEX: 20 
 const MAX_TRADES_PER_DAY_PER_SYMBOL = 2;
 const DAILY_LOSS_LIMIT_PER_SYMBOL = 2000;
 const COOLOFF_AFTER_LOSS_MIN = 15;
+const INTERNAL_API_BASE = `http://127.0.0.1:${process.env.PORT || "3000"}`;
+const INTERNAL_API_HEADERS = { "Content-Type": "application/json", "x-ocp-internal-token": process.env.OCP_INTERNAL_TOKEN || "" };
 
 let started = false;
 let tickInProgress = false;
@@ -112,7 +114,7 @@ async function sendTelegram(message: string) {
     const cfg = getTelegramConfig();
     if (!cfg) return;
     await fetch(`https://api.telegram.org/bot${cfg.botToken}/sendMessage`, {
-      method: "POST", headers: { "Content-Type": "application/json" },
+      method: "POST", headers: INTERNAL_API_HEADERS,
       body: JSON.stringify({ chat_id: cfg.chatId, text: message, parse_mode: "HTML" }),
     });
   } catch (err) {
@@ -178,8 +180,8 @@ function maybeMoveToBreakeven(symbol: Symbol, trade: OpenTradeRecord, premium: n
 
   void (async () => {
     try {
-      await fetch(`http://127.0.0.1:3000/api/trade-journal/${trade.id}`, {
-        method: "PATCH", headers: { "Content-Type": "application/json" },
+      await fetch(`${INTERNAL_API_BASE}/api/trade-journal/${trade.id}`, {
+        method: "PATCH", headers: INTERNAL_API_HEADERS,
         body: JSON.stringify({ stopLoss: trade.entryPremium }),
       });
     } catch (err) {
@@ -200,8 +202,8 @@ async function closeTrade(symbol: Symbol, trade: OpenTradeRecord, premium: numbe
   const durationSec = Math.round((Date.now() - new Date(trade.openedAt).getTime()) / 1000);
   const wasBreakeven = exitReason === "SL_HIT" && isBreakevenActive(trade);
   try {
-    await fetch(`http://127.0.0.1:3000/api/trade-journal/${trade.id}`, {
-      method: "PATCH", headers: { "Content-Type": "application/json" },
+    await fetch(`${INTERNAL_API_BASE}/api/trade-journal/${trade.id}`, {
+      method: "PATCH", headers: INTERNAL_API_HEADERS,
       body: JSON.stringify({ status: exitReason, exitReason: wasBreakeven ? `Breakeven stop hit at premium ${premium.toFixed(0)} (SL had trailed to entry after 50% of target)` : exitReason, exitPremium: premium, exitSpot, pnlPerLot, totalPnl, pnlPercent, durationSec }),
     });
   } catch (err) {
@@ -253,7 +255,7 @@ async function fireTrade(symbol: Symbol, snapshot: OptionChainSnapshot, dataSour
   const rec = snapshot.recommendation;
   const alertId = `bg-${symbol}-${Date.now()}`;
   try {
-    const res = await fetch("http://127.0.0.1:3000/api/trade-journal", {
+    const res = await fetch(`${INTERNAL_API_BASE}/api/trade-journal`, {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         alertId, symbol, action: rec.action, optionType: rec.optionType, strike: rec.strike,
@@ -277,7 +279,7 @@ async function fireTrade(symbol: Symbol, snapshot: OptionChainSnapshot, dataSour
 
 async function checkOpenTrade(symbol: Symbol, snapshot: OptionChainSnapshot) {
   try {
-    const res = await fetch(`http://127.0.0.1:3000/api/trade-journal?status=OPEN&symbol=${symbol}&limit=5`, { cache: "no-store" });
+    const res = await fetch(`${INTERNAL_API_BASE}/api/trade-journal?status=OPEN&symbol=${symbol}&limit=5`, { cache: "no-store", headers: INTERNAL_API_HEADERS });
     const data = await res.json();
     const openTrade: OpenTradeRecord | undefined = (data.trades || [])[0];
     if (!openTrade) { status[symbol].openTradeId = null; status[symbol].openTradePremium = null; releaseTickSubscription(symbol); return; }
@@ -314,7 +316,7 @@ async function checkOpenTrade(symbol: Symbol, snapshot: OptionChainSnapshot) {
 
 async function getTodayStatsForSymbol(symbol: Symbol): Promise<{ count: number; totalPnl: number; lastLossClosedAt: number | null }> {
   try {
-    const res = await fetch(`http://127.0.0.1:3000/api/trade-journal?symbol=${symbol}&limit=100`, { cache: "no-store" });
+    const res = await fetch(`${INTERNAL_API_BASE}/api/trade-journal?symbol=${symbol}&limit=100`, { cache: "no-store", headers: INTERNAL_API_HEADERS });
     const data = await res.json();
     const trades = (data.trades || []) as { status: string; openedAt: string; closedAt: string | null; totalPnl: number | null }[];
     // "Today" in IST, matching how the rest of the app reasons about the
