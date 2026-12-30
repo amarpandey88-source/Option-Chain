@@ -114,7 +114,7 @@ async function sendTelegram(message: string) {
     const cfg = getTelegramConfig();
     if (!cfg) return;
     await fetch(`https://api.telegram.org/bot${cfg.botToken}/sendMessage`, {
-      method: "POST", headers: INTERNAL_API_HEADERS,
+      method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ chat_id: cfg.chatId, text: message, parse_mode: "HTML" }),
     });
   } catch (err) {
