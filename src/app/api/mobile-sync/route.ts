@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { timingSafeEqual } from "node:crypto";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,7 +13,7 @@ function constantTimeEqual(candidate: string, expected: string): boolean {
   if (!candidate || !expected) return false;
   const a = Buffer.from(candidate);
   const b = Buffer.from(expected);
-  return a.length === b.length && require("node:crypto").timingSafeEqual(a, b);
+  return a.length === b.length && timingSafeEqual(a, b);
 }
 
 function authorized(req: NextRequest, mode: "read" | "write"): boolean {
@@ -63,11 +64,10 @@ async function storageFetch(path: string, init: RequestInit = {}) {
 /** Windows PC publishes safe signal/journal snapshots. No broker credentials are accepted. */
 export async function POST(req: NextRequest) {
   if (!authorized(req, "write")) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const declaredLength = Number(req.headers.get("content-length") || 0);
-  if (declaredLength > MAX_BODY_BYTES) return NextResponse.json({ error: "Payload too large" }, { status: 413 });
-
   try {
-    const body = await req.json();
+    const rawBody = await req.text();
+    if (Buffer.byteLength(rawBody, "utf8") > MAX_BODY_BYTES) return NextResponse.json({ error: "Payload too large" }, { status: 413 });
+    const body = JSON.parse(rawBody);
     if (!body || !Array.isArray(body.items) || body.items.length < 1 || body.items.length > MAX_ITEMS) {
       return NextResponse.json({ error: `items must contain 1-${MAX_ITEMS} records` }, { status: 400 });
     }
