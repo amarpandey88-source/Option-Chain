@@ -93,6 +93,8 @@ function setupUserDataDir(projectDir) {
 
   // The packaged desktop server is bound to 127.0.0.1 only; skip cloud login middleware.
   process.env.OCP_DESKTOP_MODE = "true";
+  process.env.OCP_CLOUD_MODE = "false";
+  delete process.env.OCP_PUBLIC_URL;
   process.env.OCP_USER_DATA_DIR = userDataDir;
   process.env.DATABASE_URL = `file:${userDbPath.split(path.sep).join("/")}`;
   console.log(`[electron] User data dir: ${userDataDir}`);
