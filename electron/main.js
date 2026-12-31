@@ -43,10 +43,6 @@ const NEXT_PORT = 3000;
 // hostname resolving differently in different places (see the note on
 // httpServer.listen below).
 const NEXT_URL = `http://127.0.0.1:${NEXT_PORT}`;
-// Packaged Windows builds use the same hosted workspace as the Android APK.
-// Change this URL if the Render service is renamed.
-const CLOUD_URL = (process.env.OCP_CLOUD_URL || "https://option-chain-pulse-cloud.onrender.com").replace(/\/+$/, "");
-
 // ---------------------------------------------------------------------------
 // Set up a writable per-user data directory
 // ---------------------------------------------------------------------------
@@ -95,6 +91,10 @@ function setupUserDataDir(projectDir) {
     }
   }
 
+  // The packaged desktop server is bound to 127.0.0.1 only; skip cloud login middleware.
+  process.env.OCP_DESKTOP_MODE = "true";
+  process.env.OCP_CLOUD_MODE = "false";
+  delete process.env.OCP_PUBLIC_URL;
   process.env.OCP_USER_DATA_DIR = userDataDir;
   process.env.DATABASE_URL = `file:${userDbPath.split(path.sep).join("/")}`;
   console.log(`[electron] User data dir: ${userDataDir}`);
@@ -357,7 +357,8 @@ function createWindow() {
     console.log(`[electron] OAuth child window opened: ${details.url}`);
   });
 
-  mainWindow.loadURL(app.isPackaged ? CLOUD_URL : NEXT_URL);
+  // Always use the local Next.js server. The packaged app must never depend on a hosted URL.
+  mainWindow.loadURL(NEXT_URL);
 
   // Hide to tray instead of closing, so the app keeps running in the
   // background — this is what makes Telegram/desktop-notification alerts
@@ -375,7 +376,7 @@ function createWindow() {
       try {
         new Notification({
           title: "Option Chain Pulse is still open",
-          body: "The desktop window is hidden. Cloud monitoring continues on the shared server. Click the tray icon to reopen, or Quit to close the desktop app.",
+          body: "The desktop window is hidden. Local monitoring continues on this PC. Click the tray icon to reopen, or Quit to close the desktop app.",
         }).show();
       } catch { /* Notification unsupported on this platform — non-critical */ }
     }
@@ -430,10 +431,21 @@ function createTray() {
 // ---------------------------------------------------------------------------
 app.whenReady().then(async () => {
   if (app.isPackaged) {
-    // Production desktop is a secure shell around the shared cloud workspace.
-    // FYERS, SQLite storage, the Journal and background monitoring now live
-    // on the hosted server so Android and Windows see the same account data.
-    console.log(`[electron] Connecting to shared cloud workspace: ${CLOUD_URL}`);
+    // Start the local production server before opening the desktop window.
+    // SQLite, broker credentials, FYERS OAuth and monitoring stay on this PC.
+    try {
+      await startNextServer();
+    } catch (err) {
+      console.error("[electron] Failed to start local application server:", err);
+      await dialog.showMessageBox({
+        type: "error",
+        title: "Option Chain Pulse could not start",
+        message: "The local application server failed to start.",
+        detail: String(err?.stack || err?.message || err),
+      });
+      app.quit();
+      return;
+    }
   } else {
     // Dev: `npm run electron:dev` starts `next dev` separately and waits
     // for :3000 before launching Electron.

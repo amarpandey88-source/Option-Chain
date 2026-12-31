@@ -26,6 +26,10 @@ function isInternalRequest(request: NextRequest): boolean {
 export function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
 
+  // Packaged Electron binds the Next.js server to 127.0.0.1; desktop users
+  // authenticate with their Windows account, not the cloud login middleware.
+  if (process.env.OCP_DESKTOP_MODE === "true") return NextResponse.next();
+
   if (
     PUBLIC_PATHS.has(pathname)
     || pathname.startsWith("/_next/")

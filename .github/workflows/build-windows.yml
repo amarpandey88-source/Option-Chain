@@ -1,11 +1,15 @@
 name: Build & Publish Windows .exe
 
-# Build a cloud-connected desktop installer for every main-branch update.
+# Build a fully local Windows desktop installer.
 # Version tags and an explicitly-confirmed manual run can publish releases.
 on:
+  pull_request:
+    branches:
+      - main
   push:
     branches:
       - main
+      - fix/fully-local-desktop
     tags:
       - "v*.*.*"
   workflow_dispatch:
@@ -42,8 +46,10 @@ jobs:
       - name: Install dependencies
         run: npm install
 
-      - name: Build Next.js app
-        run: npm run electron:build
+      - name: Build Python worker and Next.js app
+        run: |
+          npm run python:build
+          npm run electron:build
 
       # A pushed version tag always publishes. A manual run publishes only
       # when its checkbox is enabled. Main-branch pushes produce an installable
@@ -67,7 +73,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Package only, no publish (main branch or manual test run)
-        if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.event.inputs.publish != 'true')
+        if: (github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/v')) || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.event.inputs.publish != 'true')
         run: npx electron-builder --win --x64 --publish never
 
       - name: Upload build as workflow artifact
