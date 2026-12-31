@@ -31,6 +31,7 @@ import { Loader2, TrendingUp, TrendingDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SmartSignalPanel } from "@/components/option-chain/smart-signal-panel";
 import { TradeAgentPanel } from "@/components/option-chain/trade-agent-panel";
+import { ChartAnalyzer } from "@/components/option-chain/chart-analyzer";
 import { isPastNewEntryCutoff } from "@/lib/market-hours";
 import { buildEntryContext, type EntryContext } from "@/lib/trade-reference-core";
 
@@ -127,7 +128,7 @@ export default function Home() {
   }, []);
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [activeTab, setActiveTab] = useState<Timeframe>("5min");
-  const [mainView, setMainView] = useState<"overview" | "chain" | "smart" | "agent">("overview");
+  const [mainView, setMainView] = useState<"overview" | "chain" | "smart" | "agent" | "chart">("overview");
   const [brokerConfigured, setBrokerConfigured] = useState(false);
   const [brokerProvider, setBrokerProvider] = useState<string | null>(null);
   const [brokerCheckNonce, setBrokerCheckNonce] = useState(0);
@@ -651,13 +652,14 @@ export default function Home() {
             <span><strong>View only.</strong> Spot price & VIX are real (Yahoo Finance), but OI/PCR/Max Pain here are estimated, not from a real option chain. Trade alerts are disabled in this mode — switch to Broker for real OI data + alerts.</span>
           </div>
         )}
-        <Tabs value={mainView} onValueChange={v => setMainView(v as "overview" | "chain" | "smart" | "agent")}>
+        <Tabs value={mainView} onValueChange={v => setMainView(v as "overview" | "chain" | "smart" | "agent" | "chart")}>
           <div className="flex items-center justify-between flex-wrap gap-2">
             <TabsList className="max-w-full flex-nowrap justify-start overflow-x-auto bg-[#0f1620] border border-[#1c2530]">
               <TabsTrigger value="overview" className="shrink-0 whitespace-nowrap data-[state=active]:bg-amber-500/10 data-[state=active]:text-amber-400 text-slate-400">Dashboard</TabsTrigger>
               <TabsTrigger value="chain" className="shrink-0 whitespace-nowrap data-[state=active]:bg-amber-500/10 data-[state=active]:text-amber-400 text-slate-400">Option Chain</TabsTrigger>
               <TabsTrigger value="smart" className="shrink-0 whitespace-nowrap data-[state=active]:bg-amber-500/10 data-[state=active]:text-amber-400 text-slate-400">AI / Smart Signal</TabsTrigger>
               <TabsTrigger value="agent" className="shrink-0 whitespace-nowrap data-[state=active]:bg-cyan-500/10 data-[state=active]:text-cyan-300 text-slate-400">AI Trade Agent</TabsTrigger>
+              <TabsTrigger value="chart" className="shrink-0 whitespace-nowrap data-[state=active]:bg-violet-500/10 data-[state=active]:text-violet-300 text-slate-400">Chart Analysis</TabsTrigger>
             </TabsList>
             <div className="flex items-center gap-2">
               <PerformanceDashboard symbol={symbol} />
@@ -832,6 +834,7 @@ export default function Home() {
           <TabsContent value="agent" className="mt-4">
             <TradeAgentPanel />
           </TabsContent>
+          <TabsContent value="chart" className="mt-4"><ChartAnalyzer symbol={symbol} /></TabsContent>
 
           <TabsContent value="chain" className="mt-4 space-y-5">
             {/* Option Chain Table */}
