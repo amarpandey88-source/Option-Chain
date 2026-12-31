@@ -7,6 +7,8 @@ const PUBLIC_PATHS = new Set([
   "/api/auth/session",
   "/api/auth/logout",
   "/api/health",
+  // The route applies separate read/write sync-key authentication itself.
+  "/api/mobile-sync",
   "/api/broker-config/fyers/callback",
 ]);
 
